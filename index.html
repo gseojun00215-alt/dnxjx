@@ -37,6 +37,7 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: #020812;
       color: #dffaff;
@@ -902,6 +903,29 @@
       min-height: 16px;
     }
 
+    /* Compact iPhone Landscape Adjustments */
+    @media (max-height: 480px) {
+      #top-bar {
+        top: calc(6px + var(--safe-top));
+        left: calc(10px + var(--safe-left));
+        right: calc(10px + var(--safe-right));
+      }
+      .hud-btn { height: 30px; padding: 0 9px; font-size: 10px; }
+      #sys-badge { padding: 4px 8px; }
+      #compass-wrap { height: 32px; max-width: 240px; }
+      #clock-panel {
+        left: calc(12px + var(--safe-left));
+        bottom: calc(10px + var(--safe-bottom));
+        padding: 7px 11px;
+      }
+      #ai-dock {
+        right: calc(12px + var(--safe-right));
+        bottom: calc(10px + var(--safe-bottom));
+      }
+      #ai-toggle { height: 42px; padding: 0 12px 0 8px; }
+      #hint-pill { top: calc(46px + var(--safe-top)); font-size: 10px; }
+    }
+
     /* Responsive Mobile Adjustments */
     @media (max-width: 720px) {
       #compass-wrap { display: none; }
@@ -1415,25 +1439,45 @@
       }
     }
 
-    async function enableGyro() {
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const res = await DeviceOrientationEvent.requestPermission();
-          if (res !== 'granted') {
-            showToast('자이로스코프 권한이 거부되었습니다.');
-            return;
-          }
-        }
-        window.addEventListener('deviceorientation', onDeviceOrientation, true);
-        state.gyroEnabled = true;
-        btnGyro.classList.add('active');
-        playBeep(1040, 0.08);
-        showToast('자이로스코프 연동 완료 — 고개를 돌려보세요.');
-      } catch (err) {
-        showToast('이 기기에서는 자이로 센서를 사용할 수 없습니다. 드래그로 이동하세요.');
+    function enableGyro(fromUserTap = true) {
+      if (state.gyroEnabled) return Promise.resolve(true);
+      if (typeof DeviceOrientationEvent === 'undefined') {
+        if (fromUserTap) showToast('이 브라우저에서는 자이로 센서를 지원하지 않습니다.');
+        return Promise.resolve(false);
       }
+      // iOS Safari MUST invoke requestPermission() synchronously inside the tap handler (before any await)
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          return DeviceOrientationEvent.requestPermission()
+            .then((res) => {
+              if (res === 'granted') {
+                window.addEventListener('deviceorientation', onDeviceOrientation, true);
+                state.gyroEnabled = true;
+                btnGyro.classList.add('active');
+                playBeep(1040, 0.08);
+                showToast('자이로스코프 연동 완료 — 고개를 돌려보세요.');
+                return true;
+              }
+              if (fromUserTap) showToast('자이로 권한이 거부되었습니다. Safari 설정에서 동작 및 방향 접근을 허용해 주세요.');
+              return false;
+            })
+            .catch(() => {
+              if (fromUserTap) showToast('상단의 [↻ 자이로] 버튼을 직접 한 번 탭해 센서 권한을 허용해 주세요.');
+              return false;
+            });
+        } catch (_) {
+          if (fromUserTap) showToast('상단의 [↻ 자이로] 버튼을 직접 한 번 탭해 센서 권한을 허용해 주세요.');
+          return Promise.resolve(false);
+        }
+      }
+      window.addEventListener('deviceorientation', onDeviceOrientation, true);
+      state.gyroEnabled = true;
+      btnGyro.classList.add('active');
+      playBeep(1040, 0.08);
+      if (fromUserTap) showToast('자이로스코프 연동 완료 — 고개를 돌려보세요.');
+      return Promise.resolve(true);
     }
-    btnGyro.addEventListener('click', enableGyro);
+    btnGyro.addEventListener('click', () => enableGyro(true));
 
     // =========================================================================
     // 7. Real iPhone Camera AR + COCO-SSD Dynamic Loader
@@ -1506,7 +1550,7 @@
         hintPill.textContent = '실제 방을 천천히 비춰보세요 · 인식된 원을 탭하면 상세 분석';
         playScanSound();
         ensureCocoModel();
-        if (!silent && !state.gyroEnabled) enableGyro().catch(() => {});
+        
         return true;
       } catch (err) {
         const msg = '카메라 권한이 필요하거나 현재 환경에서 차단되었습니다. 아래 데모 룸으로 먼저 확인하거나 Safari에서 실행하세요.';
@@ -1533,8 +1577,12 @@
     }
 
     btnMode.addEventListener('click', () => {
-      if (state.mode === 'sim') startLiveCamera();
-      else stopLiveCamera();
+      if (state.mode === 'sim') {
+        enableGyro(false);
+        startLiveCamera();
+      } else {
+        stopLiveCamera();
+      }
     });
 
     let detectBusy = false;
@@ -2108,6 +2156,8 @@
     // Real-room AR camera launch handlers (keeps exact UI underneath)
     btnLaunchLive.addEventListener('click', () => {
       ensureAudio();
+      // Invoke iOS gyro permission synchronously inside the tap gesture BEFORE any await
+      enableGyro(false);
       startLiveCamera({ silent: false });
     });
 
