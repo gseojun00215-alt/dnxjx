@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#020812" />
   <title>MARK LXXXV — Iron Man AR HUD &amp; J.A.R.V.I.S. AI</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
 
@@ -578,7 +580,7 @@
       margin-top: 2px;
     }
 
-    /* Bottom-Right J.A.R.V.I.S. AI Assistant */
+    /* Bottom-Right Mini Tactical Map + Location + Altitude & J.A.R.V.I.S. AI */
     #ai-dock {
       position: fixed;
       right: calc(16px + var(--safe-right));
@@ -590,6 +592,121 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 8px;
+    }
+
+    #br-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    #mini-map-card {
+      width: 146px;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.25s ease, border-color 0.2s ease;
+    }
+    #mini-map-card.expanded {
+      width: 224px;
+    }
+    #mini-map-card:hover { border-color: var(--cyan-bright); }
+
+    #mini-map-stage {
+      position: relative;
+      width: 100%;
+      height: 82px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.16) 0%, rgba(2, 18, 34, 0.92) 72%),
+        linear-gradient(rgba(0, 229, 255, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 18px 18px, 18px 18px;
+      overflow: hidden;
+    }
+    #mini-map-card.expanded #mini-map-stage {
+      height: 126px;
+    }
+    #mini-map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: hue-rotate(155deg) saturate(1.45) brightness(0.92) contrast(1.12);
+    }
+    .leaflet-control-attribution { display: none !important; }
+    .map-radar-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 54px;
+      height: 54px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 229, 255, 0.55);
+      pointer-events: none;
+      z-index: 410;
+    }
+    .map-gps-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 10px var(--cyan-bright), 0 0 18px var(--cyan);
+      pointer-events: none;
+      z-index: 420;
+    }
+    .map-live-tag {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      z-index: 430;
+      font-family: 'Orbitron', monospace;
+      font-size: 7.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(2, 18, 34, 0.82);
+      color: var(--cyan-bright);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      pointer-events: none;
+    }
+    .map-live-tag.locked {
+      color: var(--green);
+      border-color: rgba(0, 255, 157, 0.55);
+    }
+    #mini-map-meta {
+      padding: 4px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      background: rgba(2, 14, 28, 0.86);
+      border-top: 1px solid rgba(0, 229, 255, 0.28);
+    }
+    .mm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Orbitron', monospace;
+      font-size: 8.5px;
+      line-height: 1.25;
+      color: rgba(215, 248, 255, 0.9);
+    }
+    .mm-alt {
+      color: var(--amber-bright);
+      font-weight: 700;
+    }
+    .mm-coord {
+      font-size: 7.5px;
+      color: rgba(125, 249, 255, 0.78);
+      letter-spacing: 0.03em;
     }
 
     #ai-console {
@@ -923,6 +1040,8 @@
         bottom: calc(10px + var(--safe-bottom));
       }
       #ai-toggle { height: 42px; padding: 0 12px 0 8px; }
+      #mini-map-card { width: 122px; }
+      #mini-map-stage { height: 64px; }
       #hint-pill { top: calc(46px + var(--safe-top)); font-size: 10px; }
     }
 
@@ -941,6 +1060,9 @@
       #clock-sec { font-size: 11px; }
       #clock-date { font-size: 9.5px; }
       #ai-toggle { height: 44px; padding: 0 12px 0 8px; font-size: 10px; }
+      #br-row { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+      #mini-map-card { width: 120px; }
+      #mini-map-stage { height: 66px; }
       .ai-orb { width: 26px; height: 26px; }
       .target-card { min-width: 128px; max-width: 162px; padding: 6px 8px; }
       .target-card .tc-desc { -webkit-line-clamp: 2; font-size: 9.5px; }
@@ -1075,10 +1197,28 @@
       </form>
     </div>
 
-    <button id="ai-toggle" class="hud-glass" type="button">
-      <span class="ai-orb"></span>
-      <span>J.A.R.V.I.S.</span>
-    </button>
+    <div id="br-row">
+      <div id="mini-map-card" class="hud-glass" title="탭하여 지도 확대/축소 및 실시간 GPS 추적">
+        <div id="mini-map-stage">
+          <div id="mini-map"></div>
+          <div class="map-radar-ring"></div>
+          <div class="map-gps-dot"></div>
+          <span id="map-live-tag" class="map-live-tag">GPS STANDBY</span>
+        </div>
+        <div id="mini-map-meta">
+          <div class="mm-row">
+            <span>ALT</span>
+            <span id="geo-alt" class="mm-alt">45 m</span>
+          </div>
+          <div id="geo-coord" class="mm-coord">35.8703°N 128.5911°E</div>
+        </div>
+      </div>
+
+      <button id="ai-toggle" class="hud-glass" type="button">
+        <span class="ai-orb"></span>
+        <span>J.A.R.V.I.S.</span>
+      </button>
+    </div>
   </aside>
 
   <!-- Real iPhone Room AR Camera Launch Overlay -->
@@ -1173,6 +1313,12 @@
       fps: 60,
       lastFrameTime: performance.now(),
       batteryPct: 98,
+      geoLat: 35.8703,
+      geoLng: 128.5911,
+      geoAlt: 45,
+      geoAcc: null,
+      geoLocked: false,
+      geoWatchId: null,
       pulsePhase: 0,
       lastAnnouncedId: null
     };
@@ -1219,6 +1365,10 @@
     const btnLaunchLive = document.getElementById('btn-launch-live');
     const btnLaunchSim = document.getElementById('btn-launch-sim');
     const launchStatus = document.getElementById('launch-status');
+    const miniMapCard = document.getElementById('mini-map-card');
+    const mapLiveTag = document.getElementById('map-live-tag');
+    const geoAltEl = document.getElementById('geo-alt');
+    const geoCoordEl = document.getElementById('geo-coord');
 
     // =========================================================================
     // 3. Web Audio SFX & Helpers
@@ -1272,16 +1422,53 @@
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
     }
 
+    // Cached Korean voice & async non-blocking speech to prevent iOS Safari camera/UI freeze
+    let cachedKoVoice = null;
+    let speakTimer = null;
+    function loadKoVoice() {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        cachedKoVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('ko')) || null;
+      } catch (_) {}
+    }
+    if ('speechSynthesis' in window) {
+      loadKoVoice();
+      if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+        window.speechSynthesis.onvoiceschanged = loadKoVoice;
+      }
+    }
+
+    function ensureVideoPlaying() {
+      if (state.mode === 'live' && videoEl.srcObject && videoEl.paused) {
+        videoEl.play().catch(() => {});
+      }
+    }
+
     function speak(text) {
       if (!state.soundOn || !state.ttsOn || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[*_`]/g, ''));
-        u.lang = 'ko-KR';
-        u.rate = 1.05;
-        u.pitch = 0.96;
-        window.speechSynthesis.speak(u);
-      } catch (_) {}
+      clearTimeout(speakTimer);
+      const clean = String(text || '').replace(/[*_`]/g, '').slice(0, 220);
+      if (!clean) return;
+      // Defer speech off the active tap/RAF stack so iOS WebKit compositor never stalls
+      speakTimer = setTimeout(() => {
+        try {
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+          }
+          const u = new SpeechSynthesisUtterance(clean);
+          u.lang = 'ko-KR';
+          if (cachedKoVoice) u.voice = cachedKoVoice;
+          u.rate = 1.04;
+          u.pitch = 0.96;
+          u.onstart = () => ensureVideoPlaying();
+          u.onend = () => ensureVideoPlaying();
+          u.onerror = () => ensureVideoPlaying();
+          window.speechSynthesis.speak(u);
+        } catch (_) {
+          ensureVideoPlaying();
+        }
+      }, 80);
     }
 
     // =========================================================================
@@ -2078,6 +2265,13 @@
         if (!locked) return '현재 집중 고정된 사물이 없습니다. 화면의 원을 먼저 탭해 주세요.';
         return `집중 대상 [${locked.ko}] 분석 결과입니다. 분류 코드 ${locked.code}, 신뢰도 ${locked.conf}%, 추정 거리 ${locked.dist}m. ${locked.desc}`;
       }
+      if (/위치|어디|좌표|gps|지도|고도|높이/.test(q)) {
+        const altMsg = state.geoAlt !== null ? `고도 약 ${Math.round(state.geoAlt)}미터` : '고도 측정 대기 중';
+        const accMsg = state.geoAcc ? ` (오차 ±${Math.round(state.geoAcc)}m)` : '';
+        return state.geoLocked
+          ? `실시간 GPS 위치: 위도 ${state.geoLat.toFixed(5)}°, 경도 ${state.geoLng.toFixed(5)}°${accMsg}, ${altMsg}입니다.`
+          : `현재 기본 기준 좌표(${state.geoLat.toFixed(4)}°, ${state.geoLng.toFixed(4)}°, 고도 약 ${Math.round(state.geoAlt)}m)를 표시 중입니다. 오른쪽 아래 지도를 탭해 실시간 GPS 추적을 켜세요.`;
+      }
       if (/아이언맨|자비스|누구/.test(q)) {
         return '저는 당신의 AR HUD에 탑재된 전술 보조 인공지능, J.A.R.V.I.S.입니다. 실시간 사물 인식과 음성 안내를 지원합니다.';
       }
@@ -2154,10 +2348,94 @@
     });
 
     // Real-room AR camera launch handlers (keeps exact UI underneath)
+    // Mini Tactical Map (Leaflet + Keyless ArcGIS Dark Gray Canvas tiles) & Real-Time GPS / Altitude
+    let miniMap = null;
+    function initMiniMap() {
+      if (typeof window.L === 'undefined' || miniMap) return;
+      try {
+        miniMap = L.map('mini-map', {
+          center: [state.geoLat, state.geoLng],
+          zoom: 15,
+          zoomControl: false,
+          attributionControl: false,
+          dragging: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          boxZoom: false,
+          keyboard: false,
+          tap: false
+        });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          crossOrigin: true
+        }).addTo(miniMap);
+      } catch (_) {}
+    }
+
+    function updateGeoUI() {
+      const latLabel = `${Math.abs(state.geoLat).toFixed(4)}°${state.geoLat >= 0 ? 'N' : 'S'}`;
+      const lngLabel = `${Math.abs(state.geoLng).toFixed(4)}°${state.geoLng >= 0 ? 'E' : 'W'}`;
+      geoCoordEl.textContent = `${latLabel} ${lngLabel}`;
+      geoAltEl.textContent = state.geoAlt !== null ? `${Math.round(state.geoAlt)} m` : '-- m';
+      if (miniMap) {
+        miniMap.setView([state.geoLat, state.geoLng], miniMapCard.classList.contains('expanded') ? 16 : 15, { animate: true });
+      }
+    }
+
+    function startGeoTracking(fromTap = false) {
+      if (!navigator.geolocation) {
+        mapLiveTag.textContent = 'NO GPS';
+        if (fromTap) showToast('이 브라우저에서는 GPS 위치 추적을 지원하지 않습니다.');
+        return;
+      }
+      if (state.geoWatchId !== null) return;
+      mapLiveTag.textContent = 'GPS SCAN';
+      try {
+        state.geoWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            state.geoLat = pos.coords.latitude;
+            state.geoLng = pos.coords.longitude;
+            state.geoAcc = pos.coords.accuracy;
+            if (typeof pos.coords.altitude === 'number' && !Number.isNaN(pos.coords.altitude)) {
+              state.geoAlt = pos.coords.altitude;
+            }
+            state.geoLocked = true;
+            mapLiveTag.textContent = pos.coords.accuracy ? `GPS ±${Math.round(pos.coords.accuracy)}m` : 'GPS LIVE';
+            mapLiveTag.classList.add('locked');
+            updateGeoUI();
+          },
+          () => {
+            mapLiveTag.textContent = 'GPS OFF';
+            mapLiveTag.classList.remove('locked');
+            state.geoWatchId = null;
+            if (fromTap) showToast('위치 권한이 필요합니다. Safari 설정에서 위치 접근을 허용해 주세요.');
+          },
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+        );
+      } catch (_) {}
+    }
+
+    initMiniMap();
+    updateGeoUI();
+
+    miniMapCard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      miniMapCard.classList.toggle('expanded');
+      playBeep(900, 0.05);
+      startGeoTracking(true);
+      setTimeout(() => {
+        if (miniMap) {
+          miniMap.invalidateSize();
+          miniMap.setView([state.geoLat, state.geoLng], miniMapCard.classList.contains('expanded') ? 16 : 15, { animate: true });
+        }
+      }, 260);
+    });
+
     btnLaunchLive.addEventListener('click', () => {
       ensureAudio();
       // Invoke iOS gyro permission synchronously inside the tap gesture BEFORE any await
       enableGyro(false);
+      startGeoTracking(false);
       startLiveCamera({ silent: false });
     });
 
